@@ -61,7 +61,7 @@ import re
 def add_field(path, type_name, field):
     p = Path(path)
     source = p.read_text(encoding="utf-8")
-    starts = list(re.finditer(r"\\b" + re.escape(type_name) + r"\\s*\\{", source))
+    starts = list(re.finditer(r"\b" + re.escape(type_name) + r"\s*\{", source))
     for match in reversed(starts):
         opening = source.find("{", match.start())
         depth = 0
@@ -77,12 +77,11 @@ def add_field(path, type_name, field):
         if closing is None:
             raise SystemExit(f"{path}: unmatched {type_name} literal")
         body = source[opening:closing]
-        if re.search(r"\\b" + re.escape(field.split(":")[0]) + r"\\s*:", body):
+        if re.search(r"\b" + re.escape(field.split(":")[0]) + r"\s*:", body):
             continue
-        source = source[:closing] + "    " + field + "\\n" + source[closing:]
+        source = source[:closing] + "    " + field + "\n" + source[closing:]
     p.write_text(source, encoding="utf-8")
 
-# New facing properties are optional; None keeps faces fixed in world space.
 for mod, files in {
     "botanypots": ["src/pot.rs"],
     "oritech": ["src/support.rs"],
@@ -94,14 +93,12 @@ for mod, files in {
         if mod in ("oritech", "powah"):
             add_field(path, "ModEnergyBuffer", "facing: None,")
 
-# Screen slots now carry a position plus an optional empty-slot icon.
 p = Path("extras/mods/botanypots/src/pot.rs")
 s = p.read_text(encoding="utf-8")
-s = s.replace("Registrar, Screen,\n", "Registrar, Screen, ScreenSlot,\n")
-s = re.sub(r"Some\\(\\[([0-9.]+),\\s*([0-9.]+)\\]\\)", r"Some(ScreenSlot { position: [\\1, \\2], no_item_icon: None })", s)
+s = s.replace("Registrar, Screen,", "Registrar, Screen, ScreenSlot,")
+s = re.sub(r"Some\(\[([0-9.]+),\s*([0-9.]+)\]\)", r"Some(ScreenSlot { position: [\1, \2], no_item_icon: None })", s)
 p.write_text(s, encoding="utf-8")
 
-# Block capability providers gained two trailing context arguments.
 for mod, files in {
     "powah": ["src/lib.rs"],
     "toms_storage": ["src/lib.rs"],

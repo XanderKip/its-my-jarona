@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+WORK="$ROOT/.mod-build-src"
+OUT="$ROOT/mod-artifacts"
+BIN="$ROOT/target/release/cargo-horizon-mod"
+
+rm -rf "$WORK" "$OUT"
+mkdir -p "$WORK" "$OUT" extras/mods
+
+fetch_repo() {
+  local slug="$1" sha="$2" dir="$WORK/${slug//\//_}"
+  mkdir -p "$dir"
+  git -C "$dir" init -q
+  git -C "$dir" remote add origin "https://github.com/$slug.git"
+  git -C "$dir" fetch --quiet --depth 1 origin "$sha"
+  git -C "$dir" checkout --quiet --detach FETCH_HEAD
+  printf '%s\n' "$dir"
+}
+
+archive_project() {
+  local repo_dir="$1" source_path="$2" destination="$3"
+  mkdir -p "$destination"
+  if [ "$source_path" = "." ]; then
+    git -C "$repo_dir" archive HEAD | tar -x -C "$destination"
+  else
+    local depth
+    depth="$(awk -F/ '{print NF}' <<< "$source_path")"
+    git -C "$repo_dir" archive HEAD "$source_path" | tar -x -C "$destination" --strip-components="$depth"
+  fi
+}
+
+# Pin every source snapshot so a later upstream update cannot silently change this build.
+BOTANY="$(fetch_repo AdLf0208/botany_pots 1d684f3086eac2b6b91de5b3f0950a8db5521504)"
+ORITECH="$(fetch_repo AdLf0208/oritech 10bb9b7913986cb68abc78ab69b50277b3b1a238)"
+POWAH="$(fetch_repo AdLf0208/powah_rearchitected fadc284482edb54184c9569954db42e7b9c800c4)"
+LAVOIDE="$(fetch_repo lavoide/horizon-ports e0cb8b7e8cd5924fd57d4e103431ceaf2c6d7319)"
+DURABILITY="$(fetch_repo Jorungandr/horizon-rust-mods cbb735a7c8dcf9cc2e40533c7d6fd5e23cf90a3c)"
+DYNAMIC_LIGHT="$(fetch_repo gutirodrii/horizon-mods-src bd6ce174b0d79415a3f659430f02c3f50faf477c)"
+
+archive_project "$BOTANY" "." extras/mods/botanypots
+archive_project "$ORITECH" "." extras/mods/oritech
+archive_project "$POWAH" "." extras/mods/powah
+archive_project "$LAVOIDE" "carryon" extras/mods/carryon
+archive_project "$LAVOIDE" "toms_storage" extras/mods/toms_storage
+archive_project "$LAVOIDE" "sophisticatedcore" extras/mods/sophisticatedcore
+archive_project "$DURABILITY" "native/durability" extras/mods/durability
+archive_project "$DYNAMIC_LIGHT" "dynamic_light" extras/mods/dynamic_light
+
+# Build the CLI and the matching shared WASM standard library from this exact game checkout.
+cargo +1.99.1 build --release --locked -p cargo-horizon-mod
+"$BIN" wasm-std "$OUT/horizon-wasm-std.wasm"
+
+# These eight projects use only the mod API (no native.mixin/native.loop/game patch).
+# Repoint the API dependency at this checkout so the compiler sees the handheld port's exact API.
+python3 <<'PY'
+from pathlib import Path
+import re
+import tomllib
+
+ids = [
+    "botanypots", "oritech", "powah", "carryon",
+    "toms_storage", "sophisticatedcore", "durability", "dynamic_light",
+]
+old_path = '".horizon/sdk/api/crates/horizon-mod-api"'
+new_path = '"../../../crates/horizon-mod-api"'
+
+for mod_id in ids:
+    root = Path("extras/mods") / mod_id
+    cargo_path = root / "Cargo.toml"
+    manifest_path = root / "horizon-mod.toml"
+    cargo = cargo_path.read_text(encoding="utf-8")
+    manifest = manifest_path.read_text(encoding="utf-8")
+
+    if old_path not in cargo:
+        raise SystemExit(f"{mod_id}: expected SDK path dependency not found")
+    cargo = cargo.replace(old_path, new_path)
+    cargo_data = tomllib.loads(cargo)
+    if "workspace" not in cargo_data:
+        cargo = cargo.rstrip() + "\n\n[workspace]\n"
+    cargo_path.write_text(cargo, encoding="utf-8")
+
+    data = tomllib.loads(manifest)
+    native = data.get("native")
+    if not isinstance(native, dict):
+        raise SystemExit(f"{mod_id}: expected a native manifest")
+    forbidden = set(native) - {"game", "horizon", "mixins"}
+    if forbidden:
+        raise SystemExit(f"{mod_id}: native-only features cannot be converted to WASM: {sorted(forbidden)}")
+    updated, count = re.subn(r"(?ms)^\[native\]\s*\n.*\Z", "", manifest, count=1)
+    if count != 1:
+        raise SystemExit(f"{mod_id}: could not remove the trailing [native] pin")
+    manifest_path.write_text(updated.rstrip() + "\n", encoding="utf-8")
+PY
+
+failures=0
+: > "$OUT/build-summary.txt"
+printf '%s\n' "Built against the Horizon source tree in this R36H fork." >> "$OUT/build-summary.txt"
+printf '%s\n' "Performance Boost is intentionally excluded: it declares a native.mixin and cannot be a WASM mod." >> "$OUT/build-summary.txt"
+
+for id in botanypots oritech powah carryon toms_storage sophisticatedcore durability dynamic_light; do
+  project="$ROOT/extras/mods/$id"
+  log="$OUT/$id-build.log"
+  echo "=== Building $id ==="
+  if (cd "$project" && "$BIN" build --wasm) >"$log" 2>&1; then
+    package="$(find "$project/target/horizon-mod" -maxdepth 1 -type f -name '*.hmod' -print -quit 2>/dev/null || true)"
+    if [ -n "$package" ]; then
+      cp "$package" "$OUT/"
+      printf 'PASS %s (%s)\n' "$id" "$(basename "$package")" | tee -a "$OUT/build-summary.txt"
+    else
+      printf 'FAIL %s: build succeeded but no .hmod was found\n' "$id" | tee -a "$OUT/build-summary.txt"
+      failures=$((failures + 1))
+    fi
+  else
+    printf 'FAIL %s: see %s-build.log\n' "$id" "$id" | tee -a "$OUT/build-summary.txt"
+    tail -n 35 "$log" || true
+    failures=$((failures + 1))
+  fi
+done
+
+{
+  echo
+  echo "Add these one at a time to ports/horizon/game/horizon-mods.txt:"
+  for id in botanypots oritech powah carryon toms_storage sophisticatedcore durability dynamic_light; do
+    if [ -f "$OUT/$id.hmod" ]; then
+      echo "mod.$id:true"
+    fi
+  done
+} > "$OUT/horizon-mods-additions.txt"
+
+cat "$OUT/build-summary.txt"
+if [ "$failures" -ne 0 ]; then
+  exit 1
+fi

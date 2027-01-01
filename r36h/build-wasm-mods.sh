@@ -110,7 +110,7 @@ if model.exists():
 
 # Horizon's capability registration is now a two-stage read-only provider. Bridge the
 # older ServerHost/BlockSide closures through CapabilityOffer::offer for acquisition.
-def bridge_capability_callbacks(path):
+def bridge_capability_callbacks(path, fallback):
     source = Path(path).read_text(encoding="utf-8")
     pattern = re.compile(r"(?P<move>move\s+)?\|host, at(?P<args>, state, entity|: BlockSide, _, _)\|\s*\{")
     while True:
@@ -137,12 +137,40 @@ def bridge_capability_callbacks(path):
             outer = "|_level, _pos, _side, state, entity, offer|"
         else:
             outer = "|_level, _pos, _side, _state, _entity, offer|"
-        bridged = outer + " {\n                offer.offer(" + move_inner + "|host, at| {" + body + "\n                });\n            }"
+        # Old providers return Option<Box<Handler>>. The new API requires a concrete
+        # handler after an offer, so preserve their early-None logic and use an inert
+        # handler only for the old no-answer case.
+        bridged = outer + " {\n                offer.offer(" + move_inner + "|host, at| {\n                    (|| {" + body + "\n                    })().unwrap_or_else(|| " + fallback + ")\n                });\n            }"
         source = source[:match.start()] + bridged + source[closing + 1:]
     Path(path).write_text(source, encoding="utf-8")
 
-for mod in ("powah", "toms_storage", "sophisticatedcore"):
-    bridge_capability_callbacks(Path("extras/mods") / mod / "src/lib.rs")
+empty_items = """
+struct EmptyItems;
+impl mod_api::ResourceHandler<mod_api::ItemResource> for EmptyItems {
+    fn size(&self, _: &mut dyn mod_api::ServerHost) -> usize { 0 }
+    fn resource(&self, _: &mut dyn mod_api::ServerHost, _: usize) -> Option<mod_api::ItemResource> { None }
+    fn amount(&self, _: &mut dyn mod_api::ServerHost, _: usize) -> u32 { 0 }
+    fn capacity(&self, _: &mut dyn mod_api::ServerHost, _: usize, _: &mod_api::ItemResource) -> u32 { 0 }
+    fn insert(&self, _: &mut dyn mod_api::ServerHost, _: &mod_api::Transaction, _: usize, _: &mod_api::ItemResource, _: u32) -> u32 { 0 }
+    fn extract(&self, _: &mut dyn mod_api::ServerHost, _: &mod_api::Transaction, _: usize, _: &mod_api::ItemResource, _: u32) -> u32 { 0 }
+}
+"""
+
+for mod in ("toms_storage", "sophisticatedcore"):
+    path = Path("extras/mods") / mod / "src/lib.rs"
+    source = path.read_text(encoding="utf-8")
+    if "struct EmptyItems;" not in source:
+        marker = "const NS" if mod == "toms_storage" else "use contents::Contents;"
+        if marker not in source:
+            raise SystemExit(f"{mod}: could not find insertion point for empty handler")
+        source = source.replace(marker, empty_items + "\n" + marker, 1)
+        path.write_text(source, encoding="utf-8")
+
+bridge_capability_callbacks(Path("extras/mods/powah/src/lib.rs"),
+    "Box::new(mod_api::EmptyEnergyHandler) as Box<dyn mod_api::EnergyHandler>")
+for mod in ("toms_storage", "sophisticatedcore"):
+    bridge_capability_callbacks(Path("extras/mods") / mod / "src/lib.rs",
+        "Box::new(EmptyItems) as Box<dyn mod_api::ResourceHandler<mod_api::ItemResource>>")
 
 PY
 

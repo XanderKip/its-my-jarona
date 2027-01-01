@@ -96,7 +96,7 @@ for mod, files in {
 p = Path("extras/mods/botanypots/src/pot.rs")
 s = p.read_text(encoding="utf-8")
 s = s.replace("Registrar, Screen,", "Registrar, Screen, ScreenSlot,")
-s = re.sub(r"Some\\(\\[([0-9.]+),\\s*([0-9.]+)\\]\\)", r"Some(ScreenSlot { position: [\\1, \\2], no_item_icon: None })", s)
+s = re.sub(r"Some\(\[([0-9.]+),\s*([0-9.]+)\]\)", r"Some(ScreenSlot { position: [\1, \2], no_item_icon: None })", s)
 s = s.replace("slots.push(Some([x, y]));", "slots.push(Some(ScreenSlot { position: [x, y], no_item_icon: None }));")
 p.write_text(s, encoding="utf-8")
 
@@ -112,7 +112,7 @@ if model.exists():
 # older ServerHost/BlockSide closures through CapabilityOffer::offer for acquisition.
 def bridge_capability_callbacks(path):
     source = Path(path).read_text(encoding="utf-8")
-    pattern = re.compile(r"(?P<move>move\\s+)?\\|host, at(?P<args>, state, entity|: BlockSide, _, _)\\|\\s*\\{")
+    pattern = re.compile(r"(?P<move>move\s+)?\|host, at(?P<args>, state, entity|: BlockSide, _, _)\|\s*\{")
     while True:
         match = pattern.search(source)
         if not match:
@@ -137,7 +137,7 @@ def bridge_capability_callbacks(path):
             outer = "|_level, _pos, _side, state, entity, offer|"
         else:
             outer = "|_level, _pos, _side, _state, _entity, offer|"
-        bridged = outer + " {\\n                offer.offer(" + move_inner + "|host, at| {" + body + "\\n                });\\n            }"
+        bridged = outer + " {\n                offer.offer(" + move_inner + "|host, at| {" + body + "\n                });\n            }"
         source = source[:match.start()] + bridged + source[closing + 1:]
     Path(path).write_text(source, encoding="utf-8")
 

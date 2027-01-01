@@ -96,20 +96,54 @@ for mod, files in {
 p = Path("extras/mods/botanypots/src/pot.rs")
 s = p.read_text(encoding="utf-8")
 s = s.replace("Registrar, Screen,", "Registrar, Screen, ScreenSlot,")
-s = re.sub(r"Some\(\[([0-9.]+),\s*([0-9.]+)\]\)", r"Some(ScreenSlot { position: [\1, \2], no_item_icon: None })", s)
+s = re.sub(r"Some\\(\\[([0-9.]+),\\s*([0-9.]+)\\]\\)", r"Some(ScreenSlot { position: [\\1, \\2], no_item_icon: None })", s)
+s = s.replace("slots.push(Some([x, y]));", "slots.push(Some(ScreenSlot { position: [x, y], no_item_icon: None }));")
 p.write_text(s, encoding="utf-8")
 
-for mod, files in {
-    "powah": ["src/lib.rs"],
-    "toms_storage": ["src/lib.rs"],
-    "sophisticatedcore": ["src/lib.rs"],
-}.items():
-    for file in files:
-        p = Path("extras/mods") / mod / file
-        s = p.read_text(encoding="utf-8")
-        s = s.replace("|host, at, state, entity|", "|host, at, state, entity, _, _|")
-        s = s.replace("|host, at: BlockSide, _, _|", "|host, at: BlockSide, _, _, _, _|")
-        p.write_text(s, encoding="utf-8")
+# This source snapshot references a fluid texture that is absent from its own assets.
+# Use the mod's existing fluid-addon texture so the package validator can include the model.
+model = Path("extras/mods/oritech/assets/oritech/models/block/machine_combi_addon.json")
+if model.exists():
+    s = model.read_text(encoding="utf-8")
+    s = s.replace("oritech:block/fluid/fluid_strange_pale_2", "oritech:block/machine_fluid_addon_off")
+    model.write_text(s, encoding="utf-8")
+
+# Horizon's capability registration is now a two-stage read-only provider. Bridge the
+# older ServerHost/BlockSide closures through CapabilityOffer::offer for acquisition.
+def bridge_capability_callbacks(path):
+    source = Path(path).read_text(encoding="utf-8")
+    pattern = re.compile(r"(?P<move>move\\s+)?\\|host, at(?P<args>, state, entity|: BlockSide, _, _)\\|\\s*\\{")
+    while True:
+        match = pattern.search(source)
+        if not match:
+            break
+        opening = source.find("{", match.start())
+        depth = 0
+        closing = None
+        for i in range(opening, len(source)):
+            if source[i] == "{":
+                depth += 1
+            elif source[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    closing = i
+                    break
+        if closing is None:
+            raise SystemExit(f"{path}: unmatched capability callback")
+        body = source[opening + 1:closing]
+        move_inner = "move " if match.group("move") else ""
+        args = match.group("args")
+        if args == ", state, entity":
+            outer = "|_level, _pos, _side, state, entity, offer|"
+        else:
+            outer = "|_level, _pos, _side, _state, _entity, offer|"
+        bridged = outer + " {\\n                offer.offer(" + move_inner + "|host, at| {" + body + "\\n                });\\n            }"
+        source = source[:match.start()] + bridged + source[closing + 1:]
+    Path(path).write_text(source, encoding="utf-8")
+
+for mod in ("powah", "toms_storage", "sophisticatedcore"):
+    bridge_capability_callbacks(Path("extras/mods") / mod / "src/lib.rs")
+
 PY
 
 # Build the CLI and the matching shared WASM standard library from this exact game checkout.

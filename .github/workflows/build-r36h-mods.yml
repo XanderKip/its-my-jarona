@@ -1,0 +1,43 @@
+name: Build R36H Horizon mods
+
+on:
+  push:
+    branches:
+      - work/port-mods-for-r36h
+    paths:
+      - 'r36h/build-wasm-mods.sh'
+      - '.github/workflows/build-r36h-mods.yml'
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'tools/ci/rust-version'
+
+permissions:
+  contents: read
+
+jobs:
+  build-wasm-mods:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out the R36H fork
+        uses: actions/checkout@v4
+
+      - name: Install the exact Horizon WASM toolchain
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component rust-src --target wasm32-unknown-unknown
+
+      - name: Build cargo-horizon-mod
+        run: cargo +1.99.1 build --release --locked -p cargo-horizon-mod
+
+      - name: Build the 26.3 mod packages
+        run: bash r36h/build-wasm-mods.sh
+
+      - name: Upload build results and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r36h-horizon-mod-build
+          path: mod-artifacts/
+          if-no-files-found: warn
+          retention-days: 7

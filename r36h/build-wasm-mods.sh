@@ -12,7 +12,9 @@ rm -rf "$WORK" "$OUT"
 mkdir -p "$WORK" "$OUT" extras/mods
 
 fetch_repo() {
-  local slug="$1" sha="$2" dir="$WORK/${slug//\//_}"
+  local slug="$1"
+  local sha="$2"
+  local dir="$WORK/${slug//\//_}"
   mkdir -p "$dir"
   git -C "$dir" init -q
   git -C "$dir" remote add origin "https://github.com/$slug.git"

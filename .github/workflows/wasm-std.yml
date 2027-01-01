@@ -1,0 +1,12 @@
+name: wasm-std
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo run --release --locked -p cargo-horizon-mod -- wasm-std "$PWD/horizon-wasm-std.wasm"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: horizon-wasm-std
+          path: horizon-wasm-std.wasm

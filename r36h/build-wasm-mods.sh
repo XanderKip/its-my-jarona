@@ -152,10 +152,12 @@ for mod_id in ids:
     forbidden = set(native) - {"game", "horizon", "mixins"}
     if forbidden:
         raise SystemExit(f"{mod_id}: native-only features cannot be converted to WASM: {sorted(forbidden)}")
-    updated, count = re.subn(r"(?ms)^\[native\]\s*\n.*\Z", "", manifest, count=1)
-    if count != 1:
-        raise SystemExit(f"{mod_id}: could not remove the trailing [native] pin")
-    manifest_path.write_text(updated.rstrip() + "\n", encoding="utf-8")
+    lines = manifest.splitlines()
+    try:
+        native_index = lines.index("[native]")
+    except ValueError:
+        raise SystemExit(f"{mod_id}: could not find the trailing [native] pin")
+    manifest_path.write_text("\n".join(lines[:native_index]).rstrip() + "\n", encoding="utf-8")
 PY
 
 failures=0

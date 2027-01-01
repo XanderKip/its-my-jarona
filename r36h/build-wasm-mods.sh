@@ -137,6 +137,10 @@ def bridge_capability_callbacks(path, fallback):
             outer = "|_level, _pos, _side, state, entity, offer|"
         else:
             outer = "|_level, _pos, _side, _state, _entity, offer|"
+        # A legacy `move` provider may capture loop-local tier/config values.
+        # Preserve that ownership on the new outer callback as well.
+        if match.group("move"):
+            outer = "move " + outer
         # Old providers return Option<Box<Handler>>. The new API requires a concrete
         # handler after an offer, so preserve their early-None logic and use an inert
         # handler only for the old no-answer case.
@@ -155,6 +159,16 @@ impl mod_api::ResourceHandler<mod_api::ItemResource> for EmptyItems {
     fn extract(&self, _: &mut dyn mod_api::ServerHost, _: &mod_api::Transaction, _: usize, _: &mod_api::ItemResource, _: u32) -> u32 { 0 }
 }
 """
+
+# The generic barrel item model points at a missing abstract model. Repoint it
+# to the existing acacia barrel block model so every referenced parent is packaged.
+barrel_item = Path("extras/mods/sophisticatedcore/assets/sophisticatedstorage/models/item/barrel.json")
+if barrel_item.exists():
+    import json
+    model_data = json.loads(barrel_item.read_text(encoding="utf-8"))
+    if model_data.get("parent") == "sophisticatedstorage:block/barrel":
+        model_data["parent"] = "sophisticatedstorage:block/barrel/acacia"
+        barrel_item.write_text(json.dumps(model_data, separators=(",", ":")) + "\\n", encoding="utf-8")
 
 for mod in ("toms_storage", "sophisticatedcore"):
     path = Path("extras/mods") / mod / "src/lib.rs"

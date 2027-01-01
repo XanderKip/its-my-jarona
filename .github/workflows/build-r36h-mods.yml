@@ -18,7 +18,7 @@ permissions:
 jobs:
   build-wasm-mods:
     runs-on: ubuntu-latest
-    timeout-minutes: 134
+    timeout-minutes: 135
     steps:
       - name: Check out the R36H fork
         uses: actions/checkout@v4

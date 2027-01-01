@@ -34,9 +34,9 @@ archive_project() {
 }
 
 # Pin every source snapshot so a later upstream update cannot silently change this build.
-BOTANY="$(fetch_repo AdLf0208/botany_pots 1d684f3086eac2b6b91de5b3f0950a8db5521504)"
-ORITECH="$(fetch_repo AdLf0208/oritech 10bb9b7913986cb68abc78ab69b50277b3b1a238)"
-POWAH="$(fetch_repo AdLf0208/powah_rearchitected fadc284482edb54184c9569954db42e7b9c800c4)"
+BOTANY="$(fetch_repo AdLf0208/botany_pots 2921eb55eb91cabbf291d980387e1ebe4490b82b)"
+ORITECH="$(fetch_repo AdLf0208/oritech 0f5826b29a48d08a880f3cf0683670d732430c49)"
+POWAH="$(fetch_repo AdLf0208/powah_rearchitected 2b807588ae24be42325037f197b7130aa59c3138)"
 LAVOIDE="$(fetch_repo lavoide/horizon-ports e0cb8b7e8cd5924fd57d4e103431ceaf2c6d7319)"
 DURABILITY="$(fetch_repo Jorungandr/horizon-rust-mods cbb735a7c8dcf9cc2e40533c7d6fd5e23cf90a3c)"
 DYNAMIC_LIGHT="$(fetch_repo gutirodrii/horizon-mods-src bd6ce174b0d79415a3f659430f02c3f50faf477c)"
@@ -125,7 +125,7 @@ done
   echo
   echo "Add these one at a time to ports/horizon/game/horizon-mods.txt:"
   for id in botanypots oritech powah carryon toms_storage sophisticatedcore durability dynamic_light; do
-    if [ -f "$OUT/$id.hmod" ]; then
+    if find "$OUT" -maxdepth 1 -type f -name "$id*.hmod" -print -quit | grep -q .; then
       echo "mod.$id:true"
     fi
   done

@@ -52,6 +52,69 @@ archive_project "$LAVOIDE" "sophisticatedcore" extras/mods/sophisticatedcore
 archive_project "$DURABILITY" "native/durability" extras/mods/durability
 archive_project "$DYNAMIC_LIGHT" "dynamic_light" extras/mods/dynamic_light
 
+# Bridge the 26.3-era source snapshots to this checkout's current 26.3 API.
+# These are structural API additions; the defaults preserve the mods' old behaviour.
+python3 <<'PY'
+from pathlib import Path
+import re
+
+def add_field(path, type_name, field):
+    p = Path(path)
+    source = p.read_text(encoding="utf-8")
+    starts = list(re.finditer(r"\\b" + re.escape(type_name) + r"\\s*\\{", source))
+    for match in reversed(starts):
+        opening = source.find("{", match.start())
+        depth = 0
+        closing = None
+        for i in range(opening, len(source)):
+            if source[i] == "{":
+                depth += 1
+            elif source[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    closing = i
+                    break
+        if closing is None:
+            raise SystemExit(f"{path}: unmatched {type_name} literal")
+        body = source[opening:closing]
+        if re.search(r"\\b" + re.escape(field.split(":")[0]) + r"\\s*:", body):
+            continue
+        source = source[:closing] + "    " + field + "\\n" + source[closing:]
+    p.write_text(source, encoding="utf-8")
+
+# New facing properties are optional; None keeps faces fixed in world space.
+for mod, files in {
+    "botanypots": ["src/pot.rs"],
+    "oritech": ["src/support.rs"],
+    "powah": ["src/powah.rs"],
+}.items():
+    for file in files:
+        path = Path("extras/mods") / mod / file
+        add_field(path, "ModContainer", "facing: None,")
+        if mod in ("oritech", "powah"):
+            add_field(path, "ModEnergyBuffer", "facing: None,")
+
+# Screen slots now carry a position plus an optional empty-slot icon.
+p = Path("extras/mods/botanypots/src/pot.rs")
+s = p.read_text(encoding="utf-8")
+s = s.replace("Registrar, Screen,\n", "Registrar, Screen, ScreenSlot,\n")
+s = re.sub(r"Some\\(\\[([0-9.]+),\\s*([0-9.]+)\\]\\)", r"Some(ScreenSlot { position: [\\1, \\2], no_item_icon: None })", s)
+p.write_text(s, encoding="utf-8")
+
+# Block capability providers gained two trailing context arguments.
+for mod, files in {
+    "powah": ["src/lib.rs"],
+    "toms_storage": ["src/lib.rs"],
+    "sophisticatedcore": ["src/lib.rs"],
+}.items():
+    for file in files:
+        p = Path("extras/mods") / mod / file
+        s = p.read_text(encoding="utf-8")
+        s = s.replace("|host, at, state, entity|", "|host, at, state, entity, _, _|")
+        s = s.replace("|host, at: BlockSide, _, _|", "|host, at: BlockSide, _, _, _, _|")
+        p.write_text(s, encoding="utf-8")
+PY
+
 # Build the CLI and the matching shared WASM standard library from this exact game checkout.
 cargo +1.99.1 build --release --locked -p cargo-horizon-mod
 "$BIN" wasm-std "$OUT/horizon-wasm-std.wasm"

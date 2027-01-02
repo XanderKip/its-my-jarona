@@ -1,34 +1,24 @@
-name: Rebuild mods
+name: Check rebuilt mods
 on:
   push:
     branches: [rebuild-mods]
 permissions:
   contents: read
+  actions: read
 jobs:
-  build:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - run: rustup toolchain install 1.99.1 --profile minimal --component rust-src --target wasm32-unknown-unknown
-      - run: cargo +1.99.1 build --release --locked -p cargo-horizon-mod
-      - name: Build std and mods
-        run: |
-          mkdir -p out
-          tool="$PWD/target/release/cargo-horizon-mod"
-          "$tool" wasm-std "$PWD/out/horizon-wasm-std.wasm"
-          for dir in rebuild/*/; do
-            id=$(basename "$dir")
-            if (cd "$dir" && "$tool" build --wasm) > "out/$id.log" 2>&1; then
-              cp "$dir"target/horizon-mod/*.hmod out/ && echo "BUILD $id: ok"
-            else
-              echo "BUILD $id: FAILED"; tail -n 20 "out/$id.log"
-            fi
-          done
-      - name: Check each package with the game's loader
-        run: cargo +1.99.1 run --release -p horizon-mod-wasm --example check_mods -- out/horizon-wasm-std.wasm out/*.hmod
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - uses: actions/download-artifact@v4
         with:
           name: rebuilt-mods
-          path: out/
+          path: out
+          run-id: 53225114646
+          github-token: ${{ github.token }}
+      - run: rustup toolchain install 1.99.1 --profile minimal
+      - run: cargo +1.99.1 build --release -p horizon-mod-wasm --example check_mods
+      - name: Check each package with the game's loader
+        run: |
+          ulimit -s unlimited || ulimit -s 262144
+          target/release/examples/check_mods out/horizon-wasm-std.wasm out/*.hmod

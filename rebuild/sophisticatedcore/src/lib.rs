@@ -640,7 +640,7 @@ impl Hooks for Mod {
             let key = r.block_key(s.id);
             r.block_part(key, StorageBlock(self.shared.clone()));
             r.block_container(&key, ModContainer { slots: 1, ..Default::default() });
-            r.block_capability_offer_before_game(&ITEMS, &key, |_, _, _, _, _, offer| offer_items(offer, |host, at: BlockSide| {
+            r.block_capability_before_game(&ITEMS, &key, |_, _, _, _, _, offer| offer_items(offer, |host, at: BlockSide| {
                 storage::Handler::new(&*host, at.level, at.pos).map(|h| Box::new(h) as Box<dyn ResourceHandler<ItemResource>>)
             }));
             storage_blocks.push(s.id);

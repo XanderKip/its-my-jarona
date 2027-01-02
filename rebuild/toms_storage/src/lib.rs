@@ -1155,7 +1155,7 @@ impl Hooks for Mod {
         }
         // The connector answers for its network, a cable connector for its connector's network.
         let conn = r.block_key(CONNECTOR);
-        r.block_capability_offer(&ITEMS, &conn, |_, _, _, _, _, offer| offer_items(offer, |host, at: BlockSide| {
+        r.block_capability(&ITEMS, &conn, |_, _, _, _, _, offer| offer_items(offer, |host, at: BlockSide| {
             // Not the asker's own inventory: a hopper on the connector is on its network too.
             let asker = at.side.map(|d| add(at.pos, vec_of(d)));
             let invs: Vec<Inv> = network(host, at.level, at.pos).into_iter().filter(|i| Some(i.pos) != asker).collect();
@@ -1163,14 +1163,14 @@ impl Hooks for Mod {
         }));
         for cc in CABLE_CONNECTORS {
             let key = r.block_key(cc);
-            r.block_capability_offer(&ITEMS, &key, |_, _, _, _, _, offer| offer_items(offer, |host, at: BlockSide| {
+            r.block_capability(&ITEMS, &key, |_, _, _, _, _, offer| offer_items(offer, |host, at: BlockSide| {
                 let (_, master) = cable_walk(&*host, at.level, at.pos, true);
                 let invs = network(host, at.level, master?);
                 Some(Box::new(Merged { level: at.level, invs }) as Box<dyn ResourceHandler<ItemResource>>)
             }));
         }
         let proxy = r.block_key(PROXY);
-        r.block_capability_offer(&ITEMS, &proxy, |_, _, _, _, _, offer| offer_items(offer, |host, at: BlockSide| {
+        r.block_capability(&ITEMS, &proxy, |_, _, _, _, _, offer| offer_items(offer, |host, at: BlockSide| {
             let f = facing_of(&*host, at.level, at.pos)?;
             if at.side == Some(f) {
                 return None;

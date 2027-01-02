@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "sophisticatedstorage:barrel",
+      "required": false
+    },
+    {
+      "id": "sophisticatedstorage:chest",
+      "required": false
+    }
+  ]
+}

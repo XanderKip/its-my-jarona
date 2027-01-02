@@ -1,0 +1,9 @@
+[package]
+name = "mod-durability"
+version = "0.2.2"
+edition = "2024"
+
+[dependencies]
+horizon-mod-api = { path = "../../crates/horizon-mod-api" }
+
+[workspace]

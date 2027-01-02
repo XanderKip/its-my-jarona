@@ -1,0 +1,12 @@
+id = "momawds_optimization"
+name = "Momawd's Optimization Mod"
+version = "1.0.0"
+description = "All-in-one client FPS and opt-in world TPS optimizer: dynamic background FPS cap, distance item-frame and ambient swirl culling, optional lossless XP orb clumping & adaptive MSPT/explosion guard (off by default; check multiplayer server rules before enabling), presets, and optional FPS/1% low/MSPT mini-HUD."
+authors = ["Momawd"]
+license = "MIT"
+homepage = "https://github.com/mikolajlabuda17-lang/momawds-optimization"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+issues = "https://github.com/mikolajlabuda17-lang/momawds-optimization/issues"
+

@@ -1,0 +1,14 @@
+{
+  "parent": "sophisticatedstorage:block/template/barrel_0",
+  "textures": {
+    "particle": "minecraft:block/barrel_top_open",
+    "top": "minecraft:block/barrel_top_open",
+    "top_trim": "minecraft:block/barrel_top_open",
+    "side": "minecraft:block/barrel_side",
+    "bottom": "minecraft:block/barrel_bottom",
+    "t_top": "sophisticatedstorage:block/gold_barrel_top",
+    "t_top_trim": "sophisticatedstorage:block/gold_barrel_top",
+    "t_side": "sophisticatedstorage:block/gold_barrel_side",
+    "t_bottom": "sophisticatedstorage:block/gold_barrel_bottom"
+  }
+}

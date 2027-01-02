@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "toms_storage:ts.trim",
+      "required": false
+    },
+    {
+      "id": "toms_storage:ts.painted_trim",
+      "required": false
+    }
+  ]
+}
